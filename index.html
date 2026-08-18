@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Oli Scanner - Alternativa ao CamScanner</title>
+    <!-- Tailwind CSS para um design moderno -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome para ícones -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Cabeçalho -->
+    <header class="bg-slate-800 border-b border-slate-700 p-4 shadow-md">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold flex items-center gap-2 text-indigo-400">
+                <i class="fa-solid fa-file-lines"></i> Oli Scanner
+            </h1>
+            <span class="text-xs bg-indigo-500/20 text-indigo-300 px-2.5 py-1 rounded-full border border-indigo-500/30">Sem Anúncios &bull; 100% Privado</span>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-4xl w-full mx-auto p-4 flex flex-col gap-6">
+
+        <!-- Área de Ações Iniciais (Upload ou Câmera) -->
+        <div id="upload-section" class="grid grid-cols-1 md:grid-cols-2 gap-4 my-auto">
+            <label class="border-2 border-dashed border-slate-700 hover:border-indigo-500 bg-slate-800/50 hover:bg-slate-800 p-8 rounded-2xl flex flex-col items-center justify-center cursor-pointer transition-all group">
+                <div class="w-16 h-16 bg-indigo-500/10 group-hover:bg-indigo-500/20 text-indigo-400 rounded-full flex items-center justify-center text-2xl mb-4 transition-all">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                </div>
+                <span class="font-semibold text-slate-200">Carregar Imagem</span>
+                <span class="text-sm text-slate-400 mt-1">PNG, JPG ou WEBP</span>
+                <input type="file" id="file-input" accept="image/*" class="hidden">
+            </label>
+
+            <button id="open-camera" class="border-2 border-dashed border-slate-700 hover:border-emerald-500 bg-slate-800/50 hover:bg-slate-800 p-8 rounded-2xl flex flex-col items-center justify-center cursor-pointer transition-all group">
+                <div class="w-16 h-16 bg-emerald-500/10 group-hover:bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center text-2xl mb-4 transition-all">
+                    <i class="fa-solid fa-camera"></i>
+                </div>
+                <span class="font-semibold text-slate-200">Usar Câmera</span>
+                <span class="text-sm text-slate-400 mt-1">Tirar foto do documento</span>
+            </button>
+        </div>
+
+        <!-- Área de Edição e Visualização (Oculta inicialmente) -->
+        <div id="editor-section" class="hidden flex flex-col gap-4">
+            <div class="bg-slate-800 p-4 rounded-2xl border border-slate-700 flex flex-col md:flex-row items-center justify-between gap-4">
+                <!-- Filtros -->
+                <div class="flex flex-wrap gap-2 justify-center">
+                    <button onclick="applyFilter('original')" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm font-medium transition">Original</button>
+                    <button onclick="applyFilter('magic')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-medium transition text-white shadow-lg shadow-indigo-500/20">Mágico (P&B)</button>
+                    <button onclick="applyFilter('grayscale')" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm font-medium transition">Cinza</button>
+                </div>
+
+                <!-- Botões de Ação -->
+                <div class="flex gap-2">
+                    <button onclick="resetApp()" class="px-4 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded-lg text-sm font-medium transition">
+                        <i class="fa-solid fa-trash mr-1"></i> Novo
+                    </button>
+                    <button onclick="downloadImage()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-medium transition shadow-lg shadow-emerald-500/20">
+                        <i class="fa-solid fa-download mr-1"></i> Baixar Documento
+                    </button>
+                </div>
+            </div>
+
+            <!-- Canvas de Pré-visualização -->
+            <div class="bg-slate-950 rounded-2xl border border-slate-800 p-4 flex items-center justify-center overflow-hidden min-h-[400px]">
+                <canvas id="canvas" class="max-w-full max-h-[600px] object-contain rounded shadow-2xl"></canvas>
+            </div>
+        </div>
+
+        <!-- Modal da Câmera -->
+        <div id="camera-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex flex-col items-center justify-center p-4">
+            <div class="relative max-w-lg w-full bg-slate-800 rounded-2xl overflow-hidden border border-slate-700">
+                <video id="video" autoplay playsinline class="w-full h-auto bg-black"></video>
+                <div class="p-4 flex justify-between items-center bg-slate-900">
+                    <button onclick="closeCamera()" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm">Cancelar</button>
+                    <button id="capture-btn" class="w-12 h-12 bg-white hover:bg-slate-200 rounded-full border-4 border-slate-900 shadow-lg"></button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Rodapé -->
+    <footer class="text-center py-4 text-xs text-slate-500 border-t border-slate-800">
+        Oli Scanner &bull; Processamento local no navegador (seus dados não saem do dispositivo).
+    </footer>
+
+    <!-- Lógica da Aplicação -->
+    <script>
+        const fileInput = document.getElementById('file-input');
+        const uploadSection = document.getElementById('upload-section');
+        const editorSection = document.getElementById('editor-section');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        const cameraModal = document.getElementById('camera-modal');
+        const video = document.getElementById('video');
+        const openCameraBtn = document.getElementById('open-camera');
+        const captureBtn = document.getElementById('capture-btn');
+
+        let originalImage = null;
+        let stream = null;
+
+        // Evento de Upload de Arquivo
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    loadImageToCanvas(event.target.result);
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function loadImageToCanvas(src) {
+            const img = new Image();
+            img.onload = () => {
+                canvas.width = img.width;
+                canvas.height = img.height;
+                ctx.drawImage(img, 0, 0);
+                originalImage = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                
+                uploadSection.classList.add('hidden');
+                editorSection.classList.remove('hidden');
+                applyFilter('magic'); // Aplica filtro de documento por padrão
+            };
+            img.src = src;
+        }
+
+        // Abrir Câmera
+        openCameraBtn.addEventListener('click', async () => {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                video.srcObject = stream;
+                cameraModal.classList.remove('hidden');
+            } catch (err) {
+                alert('Não foi possível acessar a câmera. Verifique as permissões.');
+            }
+        });
+
+        // Capturar foto da câmera
+        captureBtn.addEventListener('click', () => {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            originalImage = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            
+            closeCamera();
+            uploadSection.classList.add('hidden');
+            editorSection.classList.remove('hidden');
+            applyFilter('magic');
+        });
+
+        function closeCamera() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+            cameraModal.classList.add('hidden');
+        }
+
+        // Filtros de Imagem (Simulando o processamento do CamScanner)
+        function applyFilter(type) {
+            if (!originalImage) return;
+            
+            const imgData = ctx.createImageData(originalImage);
+            const data = imgData.data;
+            const originalData = originalImage.data;
+
+            for (let i = 0; i < originalData.length; i += 4) {
+                let r = originalData[i];
+                let g = originalData[i+1];
+                let b = originalData[i+2];
+
+                if (type === 'grayscale') {
+                    let avg = (r + g + b) / 3;
+                    data[i] = avg;
+                    data[i+1] = avg;
+                    data[i+2] = avg;
+                } else if (type === 'magic') {
+                    let avg = (r * 0.299 + g * 0.587 + b * 0.114);
+                    let v = avg > 140 ? 255 : 0; 
+                    data[i] = v;
+                    data[i+1] = v;
+                    data[i+2] = v;
+                } else {
+                    data[i] = r;
+                    data[i+1] = g;
+                    data[i+2] = b;
+                }
+                data[i+3] = originalData[i+3];
+            }
+            ctx.putImageData(imgData, 0, 0);
+        }
+
+        // Reiniciar aplicativo
+        function resetApp() {
+            originalImage = null;
+            fileInput.value = '';
+            editorSection.classList.add('hidden');
+            uploadSection.classList.remove('hidden');
+        }
+
+        // Baixar imagem tratada
+        function downloadImage() {
+            const link = document.createElement('a');
+            link.download = 'oli-scanner-documento.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+    </script>
+</body>
+</html>
